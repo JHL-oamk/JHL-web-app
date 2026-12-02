@@ -1,31 +1,29 @@
 const { db } = require('../config/firebaseAdmin.js');
 
-const createUser = async (uid, data) => {
-  try {
-    await db.collection('users').doc(uid).set(data, { merge: true });
-  } catch (error) {
-    console.error('Error creating user:', error);
-    throw error;
-  }
+const usersCollection = () => db.collection('users');
+
+// Creates the profile on first call; later calls only update the editable fields.
+// role and createdAt are always set by the server and never overwritten.
+const upsertUser = async (uid, { email, username, organisation }) => {
+  const ref = usersCollection().doc(uid);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const editable = { email: email ?? null, username, organisation };
+    if (snap.exists) {
+      tx.update(ref, editable);
+    } else {
+      tx.set(ref, { ...editable, role: 'user', createdAt: new Date().toISOString() });
+    }
+  });
 };
 
 const getUser = async (uid) => {
-  try {
-    const snap = await db.collection('users').doc(uid).get();
-    return snap.exists ? snap.data() : null;
-  } catch (error) {
-    console.error('Error fetching user:', error);
-    throw error;
-  }
+  const snap = await usersCollection().doc(uid).get();
+  return snap.exists ? snap.data() : null;
 };
 
 const deleteUser = async (uid) => {
-  try {
-    await db.collection('users').doc(uid).delete();
-  } catch (error) {
-    console.error('Error deleting user:', error);
-    throw error;
-  }
+  await usersCollection().doc(uid).delete();
 };
 
-module.exports = { createUser, getUser, deleteUser };
+module.exports = { upsertUser, getUser, deleteUser };
