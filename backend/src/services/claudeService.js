@@ -191,7 +191,6 @@ const expandQuestion = async (question) => {
       }]
     });
     const expanded = message.content[0].text.trim();
-    console.log("Expanded question:", expanded);
     return `${question} ${expanded}`;
   } catch (err) {
     console.error("expandQuestion failed:", err.message);
@@ -301,15 +300,8 @@ const selectRelevantSources = async (question, sources) => {
       .filter(i => Number.isInteger(i) && i >= 1 && i <= sources.length)
       .map(i => sources[i - 1]);
 
-    // DIAGNOSTIIKKA — poista kun toimii
-    console.log(`\n=== SOURCE SELECTION ===`);
-    console.log(`Question: "${question}"`);
-    console.log(`Total sources available: ${sources.length}`);
-    console.log(`Selected (${selected.length}):`, selected.map(s => ({
-      title: s.title || s.parent,
-      type: s.type,
-    })));
-    console.log(`========================\n`);
+    // Never log the question itself: it may contain personal data.
+    console.log(`Source selection: ${selected.length}/${sources.length} sources selected`);
 
     return selected;
 

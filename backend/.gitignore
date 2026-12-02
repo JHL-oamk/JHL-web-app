@@ -54,4 +54,4 @@ coverage/
 # =====================
 serviceAccountKey.json
 *.pem
-*.json
+# (*.json removed: it silently ignored new backend JSON files; key files are covered by the root .gitignore)
