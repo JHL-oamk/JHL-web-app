@@ -36,3 +36,21 @@ yarn-error.log*
 Thumbs.db
 
 dist/
+
+.claude/settings.local.json
+AUDIT_REPORT.md
+
+# Env files: every variant except the committed examples
+.env*
+!.env.example
+
+# Service account / private key files
+**/*serviceAccount*.json
+**/*adminsdk*.json
+*.pem
+
+# User uploads (never commit)
+backend/uploads/
+
+# Audit reports (CLAUDE.md section 16)
+audit/

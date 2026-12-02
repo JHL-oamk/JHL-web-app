@@ -5,7 +5,7 @@ const LAW_SOURCES_COLLECTION = 'lawSources';
 const saveLawSource = async ({ docId, title, fileUrl, fileName, content, apiContext, category, uploadedBy }) => {
   const docRef = db.collection(LAW_SOURCES_COLLECTION).doc(docId);
 
-  let apiContextObj = {};
+  let apiContextObj;
   if (apiContext && typeof apiContext === 'object') {
     apiContextObj = { ...apiContext };
   } else {

@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run dev:*)",
+      "Bash(npm test)",
+      "Bash(npm run test:*)",
+      "Bash(npm run lint)",
+      "Bash(npm run lint:*)",
+      "Bash(npm run build)",
+      "Bash(npx playwright test:*)",
+      "Bash(firebase emulators:start:*)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ],
+    "deny": [
+      "Read(./**/.env)",
+      "Read(./**/.env.local)",
+      "Read(./**/.env.*.local)",
+      "Read(./**/.env.development)",
+      "Read(./**/.env.production)",
+      "Read(./**/.env.staging)",
+      "Read(./**/.env.test)",
+      "Read(./**/*serviceAccount*.json)",
+      "Read(./**/*adminsdk*.json)",
+      "Read(./**/*.pem)",
+      "Edit(./**/.env)",
+      "Edit(./**/.env.local)",
+      "Edit(./**/.env.*.local)",
+      "Edit(./**/.env.development)",
+      "Edit(./**/.env.production)",
+      "Edit(./**/.env.staging)",
+      "Edit(./**/.env.test)",
+      "Edit(./**/*serviceAccount*.json)",
+      "Edit(./**/*adminsdk*.json)",
+      "Edit(./**/*.pem)",
+      "Bash(firebase deploy:*)",
+      "Bash(git push:*)"
+    ]
+  }
+}
