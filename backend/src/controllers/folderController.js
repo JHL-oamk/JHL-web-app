@@ -1,3 +1,4 @@
+const { sendServerError } = require('../utils/sendServerError');
 const { createFolder, getFolders, updateFolder, deleteFolder } = require('../services/folderService');
 
 const createFolderController = async (req, res) => {
@@ -7,7 +8,7 @@ const createFolderController = async (req, res) => {
     await createFolder(uid, folderId, name, color);
     res.status(201).json({ message: 'Folder created' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -17,7 +18,7 @@ const getFoldersController = async (req, res) => {
     const folders = await getFolders(uid);
     res.status(200).json(folders);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -27,7 +28,7 @@ const updateFolderController = async (req, res) => {
     await updateFolder(uid, req.params.folderId, req.body);
     res.status(200).json({ message: 'Folder updated' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -37,7 +38,7 @@ const deleteFolderController = async (req, res) => {
     await deleteFolder(uid, req.params.folderId);
     res.status(200).json({ message: 'Folder deleted' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 

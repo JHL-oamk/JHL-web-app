@@ -1,3 +1,4 @@
+const { sendServerError } = require('../utils/sendServerError');
 const {
   createChat, getChats, getChat,
   updateChatMessages, updateChatTitle,
@@ -11,7 +12,7 @@ const createChatController = async (req, res) => {
     await createChat(uid, chatId, title);
     res.status(201).json({ message: 'Chat created' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -20,7 +21,7 @@ const getChatsController = async (req, res) => {
     const chats = await getChats(req.user.uid);
     res.status(200).json(chats);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -30,7 +31,7 @@ const getChatController = async (req, res) => {
     if (!chat) return res.status(404).json({ error: 'Chat not found' });
     res.status(200).json(chat);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -39,7 +40,7 @@ const updateChatMessagesController = async (req, res) => {
     await updateChatMessages(req.user.uid, req.params.chatId, req.body.messages);
     res.status(200).json({ message: 'Messages updated' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -48,7 +49,7 @@ const updateChatTitleController = async (req, res) => {
     await updateChatTitle(req.user.uid, req.params.chatId, req.body.title);
     res.status(200).json({ message: 'Title updated' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -57,7 +58,7 @@ const updateChatFolderController = async (req, res) => {
     await updateChatFolder(req.user.uid, req.params.chatId, req.body.folderId);
     res.status(200).json({ message: 'Folder updated' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -66,7 +67,7 @@ const updateChatContextController = async (req, res) => {
     await updateChatContext(req.user.uid, req.params.chatId, req.body.context);
     res.status(200).json({ message: 'Context updated' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -75,7 +76,7 @@ const deleteChatController = async (req, res) => {
     await deleteChat(req.user.uid, req.params.chatId);
     res.status(200).json({ message: 'Chat deleted' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 

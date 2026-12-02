@@ -1,3 +1,4 @@
+const { sendServerError } = require('../utils/sendServerError');
 const { getTopLaws } = require('../services/adminService');
 
 const getTopLawsController = async (req, res) => {
@@ -6,7 +7,7 @@ const getTopLawsController = async (req, res) => {
     res.json(top);
   } catch (error) {
     console.error('getTopLawsController error', error);
-    res.status(500).json({ error: error.message });
+    sendServerError(res, error);
   }
 };
 

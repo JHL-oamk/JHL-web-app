@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const path = require('path');
 require('dotenv').config();
 
@@ -13,6 +14,9 @@ const lawSourceRoutes = require('./routes/lawSourceRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
+
+// Security headers (nosniff, frame protection, HSTS, ...) and no x-powered-by.
+app.use(helmet());
 
 const corsOptions = {
   origin: [
@@ -56,5 +60,24 @@ app.use('/api/folders', verifyToken, folderRoutes);
 // Admin only (Firebase custom claim admin: true)
 app.use('/api/law-sources', verifyToken, requireAdmin, lawSourceRoutes);
 app.use('/api/admin', verifyToken, requireAdmin, adminRoutes);
+
+// Unknown routes: JSON 404 instead of Express's default HTML page.
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
+// Central error handler: never send stack traces or internal messages to the client.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body too large' });
+  }
+  console.error('Unhandled error:', err.message);
+  if (res.headersSent) return res.end();
+  res.status(500).json({ error: 'Internal server error' });
+});
 
 module.exports = app;
