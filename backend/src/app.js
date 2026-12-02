@@ -27,7 +27,21 @@ app.use(cors(corsOptions));
 app.options(/(.*)/,  cors(corsOptions));
 
 app.use(express.json());
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Uploaded source PDFs. Only .pdf files are served, always as application/pdf
+// with nosniff, so a disguised HTML/JS upload can never run in the browser.
+app.use(
+  '/uploads',
+  (req, res, next) => {
+    if (!req.path.toLowerCase().endsWith('.pdf')) {
+      return res.status(404).json({ error: 'Not found' });
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
+  },
+  express.static(path.join(__dirname, '../uploads'), {
+    setHeaders: (res) => res.setHeader('Content-Type', 'application/pdf'),
+  })
+);
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -16,6 +16,8 @@ assertEmulatorEnv();
 // Set before the app (and dotenv) loads: dotenv never overrides existing vars,
 // so a real key from backend/.env can't be picked up by tests.
 process.env.CLAUDE_API_KEY = 'test-dummy-key';
+// Any accidental Claude call goes to a closed local port instead of the real API.
+process.env.ANTHROPIC_BASE_URL = 'http://127.0.0.1:9';
 process.env.NODE_ENV = 'test';
 
 const request = require('supertest');
