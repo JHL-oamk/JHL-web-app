@@ -2,6 +2,8 @@ const Anthropic = require('@anthropic-ai/sdk');
 
 const client = new Anthropic({
   apiKey: process.env.CLAUDE_API_KEY,
+  timeout: 120 * 1000,
+  maxRetries: 2,
 });
 
 const FAST_MODEL = process.env.FAST_MODEL || "claude-haiku-4-5-20251001";
@@ -206,7 +208,7 @@ const selectModel = (question) => {
 };
 
 // Prompt caching: system prompt + lakitekstit välimuistitetaan
-const askClaude = async (question, selectedLaws = [], conversationHistory = [], onChunk = null) => {
+const askClaude = async (question, selectedLaws = [], conversationHistory = [], onChunk = null, signal = undefined) => {
   const model = selectModel(question);
 
   const recentHistory = conversationHistory.slice(-4).map(msg => ({
@@ -253,7 +255,7 @@ const askClaude = async (question, selectedLaws = [], conversationHistory = [], 
   };
 
   if (onChunk) {
-    const stream = await client.messages.stream(params);
+    const stream = await client.messages.stream(params, { signal });
     for await (const chunk of stream) {
       if (chunk.type === 'content_block_delta' && chunk.delta?.text) {
         onChunk(chunk.delta.text);

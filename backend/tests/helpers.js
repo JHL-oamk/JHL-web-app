@@ -16,6 +16,8 @@ assertEmulatorEnv();
 // Set before the app (and dotenv) loads: dotenv never overrides existing vars,
 // so a real key from backend/.env can't be picked up by tests.
 process.env.CLAUDE_API_KEY = 'test-dummy-key';
+// Any accidental Claude call goes to a closed local port instead of the real API.
+process.env.ANTHROPIC_BASE_URL = 'http://127.0.0.1:9';
 process.env.NODE_ENV = 'test';
 
 const request = require('supertest');
@@ -56,6 +58,25 @@ const clearAuth = async () => {
   if (!res.ok) throw new Error(`Failed to clear Auth emulator: ${res.status}`);
 };
 
+// Creates a user with the admin custom claim. Signs in again after setting the
+// claim so the returned ID token actually contains it.
+const createAdminUser = async () => {
+  const { admin } = require('../src/config/firebaseAdmin');
+  const user = await createTestUser();
+  await admin.auth().setCustomUserClaims(user.uid, { admin: true });
+  const res = await fetch(
+    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: user.email, password: 'test-password-123', returnSecureToken: true }),
+    }
+  );
+  if (!res.ok) throw new Error(`Auth emulator signIn failed: ${res.status}`);
+  const data = await res.json();
+  return { ...user, idToken: data.idToken };
+};
+
 const authHeader = (user) => ({ Authorization: `Bearer ${user.idToken}` });
 
-module.exports = { app, request, createTestUser, clearFirestore, clearAuth, authHeader };
+module.exports = { app, request, createTestUser, createAdminUser, clearFirestore, clearAuth, authHeader };

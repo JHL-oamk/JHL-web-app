@@ -1,5 +1,6 @@
 const { askClaude, selectRelevantSources } = require('../services/claudeService');
 const { db } = require('../config/firebaseAdmin');
+const { validateClaudeRequest } = require('../validation/claudeRequest');
 
 const MAX_CHARS_PER_DOC = 140000; // Rajataan yksittäisen dokumentin pituus, jotta mahtuu Haikun kontekstiin
 const MAX_TOTAL_CHARS = 200000;
@@ -60,11 +61,17 @@ const fetchLawTexts = async (selectedSources) => {
 
 const claudeController = async (req, res) => {
   try {
-    const { question, lawIds, conversationHistory = [] } = req.body;
-
-    if (!question) {
-      return res.status(400).json({ success: false, error: "Missing question" });
+    const { error: validationError, value } = validateClaudeRequest(req.body);
+    if (validationError) {
+      return res.status(400).json({ success: false, error: validationError });
     }
+    const { question, lawIds, conversationHistory } = value;
+
+    // Stop the paid generation if the user closes the connection mid-answer.
+    const abortController = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) abortController.abort();
+    });
 
     const snapshot = await db.collection('lawSources')
       .where('active', '==', true)
@@ -126,14 +133,17 @@ const claudeController = async (req, res) => {
 
     res.write(`data: ${JSON.stringify({ type: 'meta', truncated, selectedSources: selectedSourcesMeta })}\n\n`);
 
+    if (abortController.signal.aborted) return;
+
     await askClaude(question, lawTexts, conversationHistory, (chunk) => {
       res.write(`data: ${JSON.stringify({ type: 'chunk', text: chunk })}\n\n`);
-    });
+    }, abortController.signal);
 
     res.write(`data: ${JSON.stringify({ type: 'done' })}\n\n`);
     res.end();
 
   } catch (error) {
+    if (res.destroyed) return; // client disconnected, nothing to send
     console.error("Claude API error:", error.message);
     if (res.headersSent) {
       res.write(`data: ${JSON.stringify({ type: 'error', error: 'AI service failed' })}\n\n`);

@@ -8,11 +8,12 @@ const verifyToken = async (req, res, next) => {
   }
 
   try {
-    const decoded = await admin.auth().verifyIdToken(token);
+    // checkRevoked: tokens of deleted, disabled or signed-out-everywhere users stop working immediately.
+    const decoded = await admin.auth().verifyIdToken(token, true);
     req.user = decoded;
     next();
   } catch (error) {
-    console.log("TOKEN ERROR:", error.message);
+    console.warn('Token rejected:', error.code || 'unknown');
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
 };

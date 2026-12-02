@@ -22,9 +22,9 @@ export const Navbar = ({ authViewModel }) => {
   const navLinks = [
     { label: t('nav.chatbot'), path: '/chatbot' },
     { label: t('nav.law_sources'), path: '/law-sources' },
-    { label: t('nav.admin'), path: '/admin' },
+    { label: t('nav.admin'), path: '/admin', adminOnly: true },
     { label: t('nav.settings'), path: '/settings' },
-  ];
+  ].filter((link) => !link.adminOnly || authViewModel?.isAdmin);
 
   return (
     <nav className="w-full h-[50px] bg-white fixed top-0 left-0 z-50">
@@ -114,6 +114,15 @@ export const Navbar = ({ authViewModel }) => {
                 <span className="text-[12px] font-medium" style={{ color: colors.darkGrey }}>
                   {authViewModel.user?.username || 'User'}
                 </span>
+                {authViewModel.isAdmin && (
+                  <span
+                    data-testid="admin-badge"
+                    className="text-[10px] font-bold uppercase tracking-wide rounded-full px-2 py-0.5"
+                    style={{ backgroundColor: colors.primary, color: colors.white }}
+                  >
+                    {t('nav.admin_badge')}
+                  </span>
+                )}
                 {authViewModel.user?.organisation && (
                   <span className="text-[12px] font-medium" style={{ color: colors.darkGrey }}>
                     ({authViewModel.user.organisation})

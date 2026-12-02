@@ -4,10 +4,22 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, onIdTokenChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
-import { loginApi, registerApi, logoutApi, loginWithGoogleApi, deleteUserApi } from '../models/authApi';
+import { loginApi, registerApi, logoutApi, loginWithGoogleApi, deleteUserApi, setRememberMePreference } from '../models/authApi';
+import { getStoredSessionState } from '../models/sessionActivity';
+
+// Admin role comes from the Firebase custom claim `admin: true` (enforced by the backend).
+const readIsAdmin = async (firebaseUser) => {
+  if (!firebaseUser) return false;
+  try {
+    const { claims } = await firebaseUser.getIdTokenResult();
+    return claims.admin === true;
+  } catch {
+    return false;
+  }
+};
 
 export const useAuthViewModel = () => {
   const [user, setUser] = useState(null);
@@ -15,15 +27,23 @@ export const useAuthViewModel = () => {
   const [isSessionLoading, setIsSessionLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const isActiveLogin = useRef(false);
 
   // restores session on refresh
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => { 
       if (!isActiveLogin.current) {
+        if (currentUser && getStoredSessionState() === 'expired') {
+          // Idle too long (e.g. the browser was left open or closed for hours): sign out
+          // before showing anything. onAuthStateChanged fires again with null.
+          await logoutApi();
+          return;
+        }
         if (currentUser) {
           const snap = await getDoc(doc(db, 'users', currentUser.uid));
           const firestoreData = snap.exists() ? snap.data() : {};
+          setIsAdmin(await readIsAdmin(currentUser));
 
           setUser({
             uid: currentUser.uid,
@@ -43,13 +63,21 @@ export const useAuthViewModel = () => {
     return () => unsubscribe();
   }, []);
 
-  const login = useCallback(async (email, password) => {
+  // Keeps isAdmin in sync on sign-in, sign-out and token refresh.
+  useEffect(() => {
+    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
+      setIsAdmin(await readIsAdmin(currentUser));
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const login = useCallback(async (email, password, remember = false) => {
     isActiveLogin.current = true;
     setIsLoading(true);
     setError(null);
 
     try {
-      const response = await loginApi(email, password);
+      const response = await loginApi(email, password, remember);
 
       if (response.success) {
         setUser(response.user);
@@ -120,13 +148,13 @@ export const useAuthViewModel = () => {
   }, []);
 
   //Google sign in
-  const loginWithGoogle = useCallback(async () => {
+  const loginWithGoogle = useCallback(async (remember = false) => {
     isActiveLogin.current = true;
     setIsLoading(true);
     setError(null);
 
     try {
-      const response = await loginWithGoogleApi();
+      const response = await loginWithGoogleApi(remember);
 
       if (response.success) {
         setUser(response.user);
@@ -170,6 +198,12 @@ export const useAuthViewModel = () => {
     }
   }, []);
 
+  // Called by the login page when "remember me" changes, so persistence is ready
+  // before the Google popup opens (an await before the popup could get it blocked).
+  const prepareRememberMe = useCallback((remember) => {
+    setRememberMePreference(remember).catch(() => {});
+  }, []);
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -180,11 +214,13 @@ export const useAuthViewModel = () => {
     isSessionLoading,
     error,
     isAuthenticated,
+    isAdmin,
     login,
     register,
     logout,
     deleteUser,
     clearError,
     loginWithGoogle,
+    prepareRememberMe,
   };
 };

@@ -3,11 +3,16 @@
     "chatbot": "Chatbot",
     "law_sources": "Lakitieto",
     "admin": "Hallinta",
+    "admin_badge": "Admin",
     "settings": "Asetukset",
     "user_profile": "Käyttäjäprofiili",
     "logout": "Kirjaudu ulos",
     "login": "Kirjaudu",
     "signup": "Rekisteröidy"
+  },
+  "session": {
+    "logout_warning": "Sinut kirjataan ulos 5 minuutin kuluttua, koska et ole ollut aktiivinen.",
+    "logged_out_inactive": "Sinut kirjattiin ulos, koska et ollut aktiivinen. Kirjaudu uudelleen."
   },
   "login": {
     "title": "KIRJAUDU",

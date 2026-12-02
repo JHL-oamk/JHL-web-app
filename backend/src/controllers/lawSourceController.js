@@ -10,13 +10,26 @@ if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
+// The stored name always ends in .pdf, whatever the client sent.
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadsDir),
   filename: (req, file, cb) => {
-    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-    cb(null, `${Date.now()}-${safeName}`);
+    const baseName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100) || 'document';
+    cb(null, `${Date.now()}-${baseName}.pdf`);
   }
 });
+
+// The client-sent MIME type can't be trusted: check the PDF signature in the file itself.
+const PDF_SIGNATURE = Buffer.from('%PDF-');
+const hasPdfSignature = (buffer) => buffer.subarray(0, PDF_SIGNATURE.length).equals(PDF_SIGNATURE);
+
+const removeFile = (filePath) => {
+  try {
+    fs.unlinkSync(filePath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('Failed to remove uploaded file:', error.message);
+  }
+};
 
 const upload = multer({
   storage,
@@ -49,6 +62,10 @@ const uploadLawSourceFileController = async (req, res) => {
 
     try {
       const fileBuffer = fs.readFileSync(filePath);
+      if (!hasPdfSignature(fileBuffer)) {
+        removeFile(filePath);
+        return res.status(400).json({ error: 'Only PDF files are allowed.' });
+      }
       const parser = new PDFParse({ data: fileBuffer });
       const parsed = await parser.getText();
       await parser.destroy();
@@ -83,7 +100,8 @@ const uploadLawSourceFileController = async (req, res) => {
 
       return res.json({ id: docId, fileName: req.file.originalname, fileUrl, api_context: saved.api_context, active: saved.active, category: saved.category, language: saved.language });
     } catch (error) {
-      console.error('PDF upload error:', error);
+      console.error('PDF upload error:', error.message);
+      removeFile(filePath);
       return res.status(500).json({ error: 'Failed to parse and store PDF file.' });
     }
   });
@@ -128,6 +146,7 @@ const deleteLawSourceFileController = async (req, res) => {
 };
 
 module.exports = {
+  uploadsDir,
   uploadLawSourceFileController,
   deleteLawSourceFileController,
 };
