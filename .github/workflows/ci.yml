@@ -39,6 +39,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      # Firestore emulator needs Java; tests run only against the emulators (demo-jhl project).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install -g firebase-tools@15
       - run: npm ci
       - run: npm run lint --if-present
-      - run: npm test --if-present
+      - run: npm test
