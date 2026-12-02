@@ -27,7 +27,7 @@ Selain → Express API (`verifyToken`) → Firestore + Claude API.
 Reitit (`backend/src/app.js`):
 - `/api/health`: julkinen
 - `/api/users`, `/api/chats`, `/api/folders`: `verifyToken` app-tasolla. `/api/users/:uid` sallii vain oman uid:n (403 muuten).
-- `/api/law-sources`, `/api/admin`: `verifyToken` + `requireAdmin` (Firebase custom claim `admin: true`). Claim asetetaan skriptillä `backend/scripts/setAdminClaim.js <email> --apply` (oletuksena dry-run); käyttäjän pitää kirjautua uudelleen. Frontendissä `authViewModel.isAdmin`.
+- `/api/law-sources`, `/api/admin`: `verifyToken` + `requireAdmin` (Firebase custom claim `admin: true`). Claim asetetaan skriptillä `backend/scripts/setAdminClaim.js <email> --apply` (oletuksena dry-run, poisto `--remove --apply`, listaus `--list`); käyttäjän pitää kirjautua uudelleen. Adminia voi olla useita. Frontendissä `authViewModel.isAdmin`; adminilla näkyy Admin-merkki nimen vieressä.
 - Kaikissa vastauksissa helmet-headerit. Tuntemattomat reitit palauttavat 404 JSON-muodossa. Keskitetty virheenkäsittelijä ja `utils/sendServerError.js` palauttavat 500:ssa vain geneerisen viestin.
 - `/api/claude`: `verifyToken` + rate limit 10 kysymystä/min/käyttäjä (`middleware/rateLimit.js`). Syöte validoidaan `validation/claudeRequest.js`:ssä: historiaan vain user/assistant-roolit, enintään 4 viestiä.
 

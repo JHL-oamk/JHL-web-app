@@ -114,6 +114,15 @@ export const Navbar = ({ authViewModel }) => {
                 <span className="text-[12px] font-medium" style={{ color: colors.darkGrey }}>
                   {authViewModel.user?.username || 'User'}
                 </span>
+                {authViewModel.isAdmin && (
+                  <span
+                    data-testid="admin-badge"
+                    className="text-[10px] font-bold uppercase tracking-wide rounded-full px-2 py-0.5"
+                    style={{ backgroundColor: colors.primary, color: colors.white }}
+                  >
+                    {t('nav.admin_badge')}
+                  </span>
+                )}
                 {authViewModel.user?.organisation && (
                   <span className="text-[12px] font-medium" style={{ color: colors.darkGrey }}>
                     ({authViewModel.user.organisation})
