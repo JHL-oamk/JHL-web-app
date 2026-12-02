@@ -4,10 +4,21 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, onIdTokenChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
 import { loginApi, registerApi, logoutApi, loginWithGoogleApi, deleteUserApi } from '../models/authApi';
+
+// Admin role comes from the Firebase custom claim `admin: true` (enforced by the backend).
+const readIsAdmin = async (firebaseUser) => {
+  if (!firebaseUser) return false;
+  try {
+    const { claims } = await firebaseUser.getIdTokenResult();
+    return claims.admin === true;
+  } catch {
+    return false;
+  }
+};
 
 export const useAuthViewModel = () => {
   const [user, setUser] = useState(null);
@@ -15,6 +26,7 @@ export const useAuthViewModel = () => {
   const [isSessionLoading, setIsSessionLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const isActiveLogin = useRef(false);
 
   // restores session on refresh
@@ -24,6 +36,7 @@ export const useAuthViewModel = () => {
         if (currentUser) {
           const snap = await getDoc(doc(db, 'users', currentUser.uid));
           const firestoreData = snap.exists() ? snap.data() : {};
+          setIsAdmin(await readIsAdmin(currentUser));
 
           setUser({
             uid: currentUser.uid,
@@ -39,6 +52,14 @@ export const useAuthViewModel = () => {
         }
         setIsSessionLoading(false);
       }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Keeps isAdmin in sync on sign-in, sign-out and token refresh.
+  useEffect(() => {
+    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
+      setIsAdmin(await readIsAdmin(currentUser));
     });
     return () => unsubscribe();
   }, []);
@@ -180,6 +201,7 @@ export const useAuthViewModel = () => {
     isSessionLoading,
     error,
     isAuthenticated,
+    isAdmin,
     login,
     register,
     logout,

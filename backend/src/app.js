@@ -4,6 +4,7 @@ const path = require('path');
 require('dotenv').config();
 
 const { verifyToken } = require('./middleware/authMiddleware');
+const { requireAdmin } = require('./middleware/requireAdmin');
 const userRoutes = require('./routes/userRoutes');
 const claudeRoutes = require('./routes/claudeRoutes');
 const chatRoutes = require('./routes/chatRoutes');
@@ -38,7 +39,8 @@ app.use('/api/users', verifyToken, userRoutes);
 app.use('/api/claude', claudeRoutes);
 app.use('/api/chats', verifyToken, chatRoutes);
 app.use('/api/folders', verifyToken, folderRoutes);
-app.use('/api/law-sources', verifyToken, lawSourceRoutes);
-app.use('/api/admin', verifyToken, adminRoutes);
+// Admin only (Firebase custom claim admin: true)
+app.use('/api/law-sources', verifyToken, requireAdmin, lawSourceRoutes);
+app.use('/api/admin', verifyToken, requireAdmin, adminRoutes);
 
 module.exports = app;

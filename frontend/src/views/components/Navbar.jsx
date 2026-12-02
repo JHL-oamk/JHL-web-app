@@ -22,9 +22,9 @@ export const Navbar = ({ authViewModel }) => {
   const navLinks = [
     { label: t('nav.chatbot'), path: '/chatbot' },
     { label: t('nav.law_sources'), path: '/law-sources' },
-    { label: t('nav.admin'), path: '/admin' },
+    { label: t('nav.admin'), path: '/admin', adminOnly: true },
     { label: t('nav.settings'), path: '/settings' },
-  ];
+  ].filter((link) => !link.adminOnly || authViewModel?.isAdmin);
 
   return (
     <nav className="w-full h-[50px] bg-white fixed top-0 left-0 z-50">

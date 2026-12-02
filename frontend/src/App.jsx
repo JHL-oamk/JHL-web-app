@@ -57,10 +57,12 @@ useInactivityLogout(authViewModel.isAuthenticated);
       <Route
         path="/admin"
         element={
-          authViewModel.isAuthenticated ? (
+          !authViewModel.isAuthenticated ? (
+            <Navigate to="/login" replace />
+          ) : authViewModel.isAdmin ? (
             <Admin authViewModel={authViewModel} />
           ) : (
-            <Navigate to="/login" replace />
+            <Navigate to="/chatbot" replace />
           )
         }
       />

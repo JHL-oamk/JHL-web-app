@@ -65,6 +65,8 @@ export const LawSources = ({ authViewModel }) => {
   const [categories, setCategories] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditMode, setIsEditMode] = useState(false);
+  // Source management is admin only; the backend enforces this too (requireAdmin).
+  const canEdit = authViewModel?.isAdmin === true;
   const [search, setSearch] = useState('');
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [newCategoryTitle, setNewCategoryTitle] = useState('');
@@ -331,7 +333,7 @@ export const LawSources = ({ authViewModel }) => {
                 className="bg-transparent text-xs w-[160px] outline-none"
               />
             </div>
-            {categories.length > 0 && (
+            {canEdit && categories.length > 0 && (
               <Button size="small" variant="red" className="px-6" onClick={handleToggleEdit}>
                 {isEditMode ? t('law_sources.save') : t('law_sources.edit')}
               </Button>
@@ -340,7 +342,7 @@ export const LawSources = ({ authViewModel }) => {
         </div>
 
         <div className="mt-6">
-          {(isEditMode || categories.length === 0) && !showAddCategory && (
+          {canEdit && (isEditMode || categories.length === 0) && !showAddCategory && (
             <button
               type="button"
               onClick={handleAddCategoryToggle}
