@@ -18,7 +18,7 @@ Kehitys tapahtuu pienellä tiimillä, ja asiakas on JHL.
 - **Tiedostolataus:** multer + pdf-parse. Tiedostot tallennetaan nyt paikallisesti kansioon `backend/uploads/` ja tarjoillaan polusta `/uploads`.
 - **Tekoäly:** Anthropic Claude API (`@anthropic-ai/sdk`), `backend/src/services/claudeService.js`. Prompt caching käytössä.
 - **Hosting:** frontend Firebase Hosting (`frontend/firebase.json`), backend Firebase App Hosting / Cloud Run (portti `process.env.PORT`, oletus 8080).
-- **CI:** `.github/workflows/ci.yml` ajaa PR:issä ja mainiin pushatessa: `npm ci`, `npm run lint --if-present`, `npm test --if-present` ja frontendin `npm run build`.
+- **CI:** `.github/workflows/ci.yml` ajaa PR:issä ja mainiin pushatessa. Frontend: `npm ci` → `npm run lint` → `npm test` (Vitest) → `npm run build`. Backend: `npm ci` → `npm run lint`. Molemmissa `npm audit` (critical) vain tiedoksi, ei estä. Backendin API-testit eivät ole CI:ssä (vaativat emulaattorin ja Javan), vaan ne ajetaan paikallisesti ennen PR:ää.
 - **Git:** GitHub, yksi branch per ominaisuus, PR-katselmointi.
 
 ## 3. Arkkitehtuuri
@@ -45,16 +45,19 @@ Frontend (`frontend/`, dev-palvelin portissa 3000):
 - `npm run dev`: Vite dev server
 - `npm run build`: tuotantobuild (`dist/`)
 - `npm run preview`: buildin esikatselu
+- `npm run lint`: ESLint (virheet kaatavat CI:n, varoitukset eivät)
+- `npm test`: Vitest (`src/**/*.test.js`, esim. fi/en-käännösavainten vastaavuus)
 
 Backend (`backend/`):
 - `npm run dev`: nodemon
 - `npm start`: `node server.js`
-- `npm test`: käynnistää Firebase-emulaattorit (Auth + Firestore, projekti `demo-jhl`, config juuren `firebase.json`) ja ajaa `backend/tests/*.test.js` (node:test + Supertest). Vaatii Firebase CLI:n ja Javan.
+- `npm run lint`: ESLint (virheet kaatavat CI:n, varoitukset eivät)
+- `npm test` (= `npm run test:api`): **aja aina ennen PR:ää**, koska CI ei aja näitä. Käynnistää Firebase-emulaattorit (Auth + Firestore, projekti `demo-jhl`, config juuren `firebase.json`) ja ajaa `backend/tests/*.test.js` (node:test + Supertest). Vaatii Firebase CLI:n ja Javan.
 - `npm run test:run`: ajaa testit, kun emulaattorit ovat jo käynnissä (`firebase emulators:start --config ../firebase.json --project demo-jhl`).
 - Testit kieltäytyvät ajosta ilman emulaattoria tai muulla kuin `demo-*`-projektilla (`tests/helpers.js`), ja `CLAUDE_API_KEY` korvataan testeissä tyhjällä arvolla.
 
 **Ei vielä käytössä** (älä oleta, että nämä toimivat, äläkä asenna niitä kysymättä):
-- Lint (ESLint), typecheck (projekti on JS:ää)
+- Typecheck (projekti on JS:ää)
 - Playwright E2E, seed-skripti
 - LLM-eval (`tests/eval/`)
 
@@ -105,7 +108,7 @@ Ota ensin selvää, miten olemassa oleva toiminnallisuus on toteutettu, ja sovit
 2. Branchit: `feature/<kuvaus>`, `fix/<kuvaus>`, `chore/<kuvaus>`.
 3. Pidä muutokset pieninä ja kohdennettuina. Yksi asia kerrallaan.
 4. Kirjoita selkeät commit-viestit (mitä ja miksi).
-5. Aja ennen valmiiksi ilmoittamista vähintään se, mitä CI ajaa: frontendin `npm run build` ja `npm test` (backend). Jos et voi ajaa jotain, sano se suoraan.
+5. Aja ennen valmiiksi ilmoittamista: molempien `npm run lint`, frontendin `npm test` ja `npm run build` sekä backendin `npm test` (API-testit emulaattoria vasten, ei CI:ssä). Jos et voi ajaa jotain, sano se suoraan.
 6. Lopuksi kerro lyhyesti: mitä muutit, mitä testasit ja mikä jäi tekemättä tai epävarmaksi.
 
 ## 9. Koodityyli ja rakenne
@@ -138,7 +141,7 @@ Kun lisäät tai muutat PDF-lataus-, verkkohaku-, lakipäivitys-, KT-yleiskirje-
 Nykytila: backendin API-testit (`backend/tests/`) ajetaan emulaattoria vasten: 401 kaikille suojatuille reiteille sekä chat- ja kansiodatan omistajuus. Uudet reittitestit lisätään samaan kansioon `tests/helpers.js`:n avulla (`createTestUser`, `authHeader`, `clearFirestore`).
 
 Uusille ominaisuuksille:
-1. Kirjoita unit-testit logiikalle `node:test`-moduulilla (ei uutta riippuvuutta). Jos tarvitset Vitestiä, Supertestiä tai Playwrightia, ehdota niitä ensin (kohta 6).
+1. Backend: `node:test` + Supertest (`backend/tests/`). Frontend: Vitest (`*.test.js` koodin vieressä). Playwrightia ehdota ensin (kohta 6).
 2. API-reiteille testaa vähintään: ilman tokenia → 401, virheellinen syöte → 400, toisen käyttäjän data → 403/404.
 3. Tee tietoturvatarkistus ominaisuuteen sopivalta osin (auth, omistajuus, syötteen validointi, tiedostolataus, prompt injection, lokit).
 
@@ -147,7 +150,7 @@ Säännöt:
 - Älä käytä oikeaa käyttäjädataa testeissä.
 - Jos testi epäonnistuu, älä poista tai ohita sitä, vaan korjaa syy tai kerro käyttäjälle.
 - Älä kirjoita testejä, jotka vain varmistavat nykyisen (mahdollisesti väärän) toiminnan. Testaa oikeaa käyttäytymistä.
-- Tavoitetila (ei vielä käytössä): Firebase Emulator Suite + seed-skripti, Supertest-integraatiotestit, Playwright E2E (`data-testid`-selektorit, ei `sleep`-viiveitä), LLM-eval `tests/eval/`, ESLint.
+- Tavoitetila (ei vielä käytössä): seed-skripti, Playwright E2E (`data-testid`-selektorit, ei `sleep`-viiveitä), LLM-eval `tests/eval/`.
 
 ## 13. Tunnettuja ongelmia
 - **Omistajuustarkistus puuttuu `/api/users`-reiteiltä** (`backend/src/controllers/userController.js`). `GET/DELETE /:uid` ja `POST /` käyttävät pyynnön uid:tä, eivät `req.user.uid`:tä, joten kirjautunut käyttäjä voi lukea tai poistaa toisen käyttäjän dokumentin. Tarkista vastaava myös chats/folders-palveluista ennen muutoksia niihin.
