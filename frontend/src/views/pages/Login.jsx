@@ -22,6 +22,12 @@ export const Login = ({ authViewModel }) => {
   const [rememberMe, setRememberMe] = useState(false);
   const { t } = useTranslation();
 
+  // Persistence must match the checkbox before any sign-in starts.
+  const { prepareRememberMe } = authViewModel;
+  useEffect(() => {
+    prepareRememberMe(rememberMe);
+  }, [rememberMe, prepareRememberMe]);
+
   useEffect(() => {
     if (authViewModel.isAuthenticated) {
       navigate('/chatbot');
@@ -35,7 +41,8 @@ export const Login = ({ authViewModel }) => {
 
     const result = await authViewModel.login(
       loginForm.formData.email,
-      loginForm.formData.password
+      loginForm.formData.password,
+      rememberMe
     );
 
     if (result.success) {
@@ -46,7 +53,7 @@ export const Login = ({ authViewModel }) => {
   };
 
   const handleGoogleLogin = async () => {
-    const result = await authViewModel.loginWithGoogle();
+    const result = await authViewModel.loginWithGoogle(rememberMe);
 
     if (result.success) {
       setShowSuccess(true);

@@ -10,6 +10,10 @@
     "login": "Log In",
     "signup": "Sign Up"
   },
+  "session": {
+    "logout_warning": "You will be logged out in 5 minutes due to inactivity.",
+    "logged_out_inactive": "You were logged out due to inactivity. Please log in again."
+  },
   "login": {
     "title": "LOG IN",
     "success": "✓ Login successful! Redirecting...",

@@ -1,5 +1,6 @@
 import { auth } from "../config/firebase";
 import { User, AuthResponse } from "./User";
+import { startSession, clearSession } from "./sessionActivity";
 
 import {
   signInWithEmailAndPassword,
@@ -12,6 +13,9 @@ import {
   deleteUser as firebaseDeleteUser,
   reauthenticateWithCredential,
   EmailAuthProvider,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
 } from "firebase/auth";
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -28,10 +32,20 @@ const getAuthHeaders = async (firebaseUser) => {
 };
 
 /**
+ * "Remember me": local persistence keeps the user signed in across browser
+ * restarts; session persistence signs them out when the browser is closed.
+ * Must be set before signing in. The login page calls this when the checkbox
+ * changes, so the Google popup can open directly from the click.
+ */
+export const setRememberMePreference = (remember) =>
+  setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+
+/**
  * Login API
  */
-export const loginApi = async (email, password) => {
+export const loginApi = async (email, password, remember = false) => {
   try {
+    await setRememberMePreference(remember);
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     const firebaseUser = userCredential.user;
 
@@ -66,6 +80,7 @@ export const loginApi = async (email, password) => {
 
     localStorage.setItem("authToken", token);
 
+    startSession(remember);
     return new AuthResponse(true, "Login successful", user, token);
 
   } catch (error) {
@@ -78,6 +93,7 @@ export const loginApi = async (email, password) => {
  */
 export const registerApi = async (email, username, password, organisation) => {
   try {
+    await setRememberMePreference(false);
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const firebaseUser = userCredential.user;
 
@@ -106,6 +122,7 @@ export const registerApi = async (email, username, password, organisation) => {
       null
     );
     localStorage.setItem("authToken", token);
+    startSession(false);
 
     return new AuthResponse(true, "Registration successful", user, token);
 
@@ -121,6 +138,7 @@ export const logoutApi = async () => {
   try {
     await signOut(auth);
     localStorage.removeItem("authToken");
+    clearSession();
     return new AuthResponse(true, "Logout successful");
   } catch (error) {
     return new AuthResponse(false, error.message);
@@ -142,7 +160,7 @@ export const resetPasswordApi = async (email) => {
 /**
  * Google Sign in
  */
-export const loginWithGoogleApi = async () => {
+export const loginWithGoogleApi = async (remember = false) => {
   try {
     const provider = new GoogleAuthProvider();
     const result = await signInWithPopup(auth, provider);
@@ -178,6 +196,7 @@ export const loginWithGoogleApi = async () => {
 
     localStorage.setItem("authToken", token);
 
+    startSession(remember);
     return new AuthResponse(true, "Google login successful", user, token);
 
   } catch (error) {
@@ -227,6 +246,7 @@ export const deleteUserApi = async (password) => {
     await firebaseDeleteUser(firebaseUser);
     localStorage.removeItem("authToken");
 
+    clearSession();
     return new AuthResponse(true, "Account deleted successfully", null, null);
 
   } catch (error) {

@@ -1,85 +1,69 @@
-// This component logs user out after 1 hour of inactivity, with a warning at 55 minutes. It listens to various user events to reset the timer.
-import { useEffect, useRef, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { logoutApi } from "../models/authApi";
+// Signs the user out after a period of inactivity (60 min, or 7 days with
+// "remember me"), with a warning 5 minutes before. Last activity is stored in
+// localStorage (models/sessionActivity), so the limit also applies across
+// reloads, browser restarts and all open tabs.
+import { useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import { logoutApi } from '../models/authApi';
+import { getStoredSessionState, getLastActivity, recordActivity } from '../models/sessionActivity';
 
-const TIMEOUT_MS = 60 * 60 * 1000;
-const WARN_MS = 55 * 60 * 1000;
+const CHECK_INTERVAL_MS = 30 * 1000;
+const ACTIVITY_EVENTS = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart'];
+const WARNING_TOAST_ID = 'session-idle-warning';
 
 export function useInactivityLogout(isAuthenticated) {
   const navigate = useNavigate();
-  const timerRef = useRef(null);
-  const warnRef = useRef(null);
-  const lastActivityRef = useRef(Date.now());
+  const { t } = useTranslation();
+  const loggingOutRef = useRef(false);
 
-  const logout = useCallback(async () => {
+  const logoutForInactivity = useCallback(async () => {
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
+    toast.dismiss(WARNING_TOAST_ID);
     await logoutApi();
-    navigate("/login");
-  }, [navigate]);
+    toast(t('session.logged_out_inactive'), { icon: '🔒', duration: 8000 });
+    navigate('/login');
+  }, [navigate, t]);
 
-  const resetTimer = useCallback(() => {
-    lastActivityRef.current = Date.now();
-    if (timerRef.current) clearTimeout(timerRef.current);
-    if (warnRef.current) clearTimeout(warnRef.current);
-
-    warnRef.current = setTimeout(() => {
-      toast("Sinut kirjataan ulos 5 minuutin kuluttua inaktiivisuuden vuoksi.", {
-        icon: "⏱️",
-        duration: 10000,
-      });
-    }, WARN_MS);
-
-    timerRef.current = setTimeout(logout, TIMEOUT_MS);
-  }, [logout]);
-
-  const handleVisibilityChange = useCallback(() => {
-    if (document.visibilityState === "visible") {
-      const elapsed = Date.now() - lastActivityRef.current;
-      if (elapsed >= TIMEOUT_MS) {
-        logout();
-      } else if (elapsed >= WARN_MS) {
-        toast("Sinut kirjataan ulos 5 minuutin kuluttua inaktiivisuuden vuoksi.", {
-          icon: "⏱️",
-          duration: 5000,
-        });
-      }
+  const checkSession = useCallback(() => {
+    const state = getStoredSessionState();
+    if (state === 'expired') {
+      logoutForInactivity();
+    } else if (state === 'warn') {
+      toast(t('session.logout_warning'), { id: WARNING_TOAST_ID, icon: '⏱️', duration: 10000 });
     }
-  }, [logout]);
+  }, [logoutForInactivity, t]);
 
-  const handleBeforeUnload = useCallback(() => {
-    sessionStorage.setItem("isReloading", "true");
-  }, []);
-
-  const handlePageHide = useCallback(() => {
-    const isReloading = sessionStorage.getItem("isReloading");
-    if (!isReloading) {
-      logoutApi();
-    }
-    sessionStorage.removeItem("isReloading");
+  const handleActivity = useCallback(() => {
+    // Activity in the warning window clears the warning immediately.
+    if (recordActivity()) toast.dismiss(WARNING_TOAST_ID);
   }, []);
 
   useEffect(() => {
     if (!isAuthenticated) {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      if (warnRef.current) clearTimeout(warnRef.current);
-      return;
+      loggingOutRef.current = false;
+      return undefined;
     }
 
-    const events = ["mousedown", "mousemove", "keydown", "scroll", "touchstart", "click"];
-    events.forEach(e => window.addEventListener(e, resetTimer));
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    window.addEventListener("pagehide", handlePageHide);         
-    resetTimer();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') checkSession();
+    };
+
+    // Sessions from before this feature have no timestamp yet: start counting now.
+    // An existing timestamp is never reset on load, so idle time keeps counting across reloads.
+    if (!Number.isFinite(getLastActivity())) recordActivity();
+
+    ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, handleActivity, { passive: true }));
+    document.addEventListener('visibilitychange', handleVisibility);
+    const interval = setInterval(checkSession, CHECK_INTERVAL_MS);
+    checkSession();
 
     return () => {
-      events.forEach(e => window.removeEventListener(e, resetTimer));
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-      window.removeEventListener("pagehide", handlePageHide);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      if (warnRef.current) clearTimeout(warnRef.current);
+      ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, handleActivity));
+      document.removeEventListener('visibilitychange', handleVisibility);
+      clearInterval(interval);
     };
-  }, [isAuthenticated, resetTimer, handleVisibilityChange, handleBeforeUnload, handlePageHide]);
+  }, [isAuthenticated, checkSession, handleActivity]);
 }
